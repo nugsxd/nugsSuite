@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- **Updated for patch 12.1.7.** No behaviour changes — this marks the addon as current
+  so the client stops reporting it out of date.
+
 ## 0.5.0
 
 - **Runs on WoW Forever.** The addon now declares both 12.1.5 and 1.60.1, so one build
