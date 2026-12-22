@@ -339,11 +339,13 @@ function S.Encode(tbl)
     return FORMAT_TAG .. "!" .. Checksum(body) .. "!" .. Base64Encode(body)
 end
 
-function S.Decode(text)
+-- `ownBackup` lifts the size limit. That limit is for pastes; the undo snapshot is this
+-- player's own settings in full, and with enough characters' worth it goes past it.
+function S.Decode(text, ownBackup)
     if type(text) ~= "string" then return nil, "nothing to import" end
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
     if text == "" then return nil, "nothing to import" end
-    if #text > MAX_INPUT then return nil, "that string is too long to be a nugs profile" end
+    if #text > MAX_INPUT and not ownBackup then return nil, "that string is too long to be a nugs profile" end
 
     local tag, sum, payload = text:match("^(%w+)!(%d+)!(.+)$")
     if not tag then

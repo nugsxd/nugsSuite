@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+- **nugsMeter and nugsPortals are in the list,** with their versions, settings and
+  on/off switches like the rest. nugsCombatText has been taken off; it isn't coming.
+- **Copying settings asks first.** "Copy to this character" and "Copy to every
+  character" used to act on one click. Copying onto the character you're on can now be
+  taken back with "Undo last change" on the Profiles tab.
+- **Undo works on big setups.** The backup was refused as "too long" once you had a lot
+  of settings, which is exactly when you'd want it.
+- The Characters tab scrolls, so a long roster no longer pushes the buttons out of the
+  window.
+- Importing a damaged profile can't wipe an addon's settings any more, and addons that
+  are installed but switched off are shown as skipped.
+- `/nugs <name>` says so when that addon isn't installed or is switched off.
+
 ## 0.5.1
 
 - **Updated for patch 12.1.7.** No behaviour changes — this marks the addon as current

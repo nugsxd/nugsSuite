@@ -210,8 +210,8 @@ end
 --------------------------------------------------------------------------------
 -- Decodes and describes without changing anything, so the window can show what a
 -- string contains before the player commits to it. Nothing in here writes.
-function P.Inspect(text)
-    local payload, err = NSU.Serialize.Decode(text)
+function P.Inspect(text, ownBackup)
+    local payload, err = NSU.Serialize.Decode(text, ownBackup)
     if not payload then return nil, err end
     if type(payload.addons) ~= "table" then
         return nil, "that profile string does not contain any settings"
@@ -229,7 +229,9 @@ function P.Inspect(text)
                 folder    = folder,
                 title     = entry.title,
                 fromVer   = type(block.ver) == "string" and block.ver or "?",
-                installed = row and row.installed or false,
+                -- Loaded, not merely installed: the settings of an addon that is
+                -- switched off are not in memory, so there is nothing to write to.
+                installed = row and row.loaded or false,
                 yourVer   = row and row.version or nil,
                 hasChar   = block.cdb ~= nil,
             }
@@ -273,6 +275,8 @@ end
 -- written into the saved variables.
 local function ApplyBlock(dst, src, defaults, exclude)
     if type(dst) ~= "table" or type(src) ~= "table" then return false end
+    -- Checked before anything is cleared: a string can be well formed and still wrong.
+    if src[REPLACE_KEY] ~= nil and type(src[REPLACE_KEY]) ~= "table" then return false end
 
     local keep = {}
     if type(exclude) == "table" then
@@ -291,6 +295,17 @@ local function ApplyBlock(dst, src, defaults, exclude)
             for k, v in pairs(defaults) do dst[k] = DeepCopy(v) end
         end
         Merge(dst, src)
+    end
+
+    -- A table or a number where the addon expects one is the difference between a
+    -- setting and an error at every login, so the wrong kind falls back to the default.
+    if type(defaults) == "table" then
+        for k, v in pairs(defaults) do
+            local kind = type(v)
+            if (kind == "table" or kind == "number") and type(dst[k]) ~= kind then
+                dst[k] = DeepCopy(v)
+            end
+        end
     end
 
     for k, v in pairs(keep) do dst[k] = v end

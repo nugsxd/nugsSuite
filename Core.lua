@@ -120,21 +120,27 @@ NSU.catalog = {
         charDbName = "nugsBuffAlertCharDB",
     },
     {
-        folder     = "nugsCombatText",
-        title      = "nugsCombatText",
-        -- Not released yet. Listed anyway, because the roster exists to show what the
-        -- suite is, and showing it as merely "not installed" would send people looking
-        -- for a download that is not there. Drop this line on release.
-        comingSoon = true,
-        notes      = "Floating combat text, with ability icons and crit styling.",
-        slash      = "/nct",
-        slashKey   = "NUGSCOMBATTEXT",
-        dbName     = "nugsCombatTextDB",
+        folder     = "nugsMeter",
+        title      = "nugsMeter",
+        notes      = "Damage, healing and interrupts, from the game's own numbers.",
+        slash      = "/nmeter",
+        slashKey   = "NUGSMETER",
+        dbName     = "nugsMeterDB",
+    },
+    {
+        folder     = "nugsPortals",
+        title      = "nugsPortals",
+        notes      = "Every Mythic+ and raid teleport you have earned, in one window.",
+        slash      = "/np",
+        slashKey   = "NUGSPORTALS",
+        dbName     = "nugsPortalsDB",
     },
     {
         folder     = "nugsDeathNote",
         title      = "nugsDeathNote",
-        -- Not released yet; same reasoning as nugsCombatText above.
+        -- Not released yet. Listed anyway, because the roster exists to show what the
+        -- suite is, and showing it as merely "not installed" would send people looking
+        -- for a download that is not there. Drop this line on release.
         comingSoon = true,
         notes      = "Logs who died on every pull, and lets officers write down why.",
         slash      = "/ndn",
@@ -187,12 +193,16 @@ local function InitDB()
     NSU.db = NSU.Profile:Init({
         global   = "nugsSuiteDB",
         defaults = NSU.defaults,
+        -- The undo is this character's own, not a setting to hand to another one.
+        keep     = { "backup" },
         onApply  = function()
             -- Named hooks that actually exist, checked rather than assumed: a call to
             -- a nil global here would throw inside a profile copy and leave the
             -- settings half applied.
             if NSU.SetMinimapShown then NSU.SetMinimapShown(not NSU.db.minimapHidden) end
-            if NSU.ApplyConsolidation then NSU.ApplyConsolidation() end
+            -- Only when it is on: switched off it has nothing to hide, and showing
+            -- every button would undo the ones you hid in the addons themselves.
+            if NSU.db.consolidate then NSU.ApplyConsolidation() end
         end,
     })
 end
@@ -388,6 +398,14 @@ function NSU.OpenAddon(folder)
     local entry = NSU.byFolder[folder]
     if not entry then return false end
 
+    for _, row in ipairs(NSU.Scan()) do
+        if row.folder == folder and not row.loaded then
+            NSU.Print(entry.title .. (row.installed and " is installed but switched off."
+                or (row.comingSoon and " is not out yet." or " is not installed.")))
+            return false
+        end
+    end
+
     local reg = (_G.nugsSuiteRegistry or {})[folder]
     if reg and type(reg.Open) == "function" then
         local ok, err = pcall(reg.Open)
@@ -490,7 +508,7 @@ local function Usage()
     NSU.Print("v" .. NSU.version .. " commands:")
     print("  |cffffff00/nugs|r - open the suite hub")
     print("  |cffffff00/nugs list|r - print every nugs addon and its version")
-    print("  |cffffff00/nugs <name>|r - open that addon (castbars, combobar, cooldownpulse, raidready)")
+    print("  |cffffff00/nugs <name>|r - open that addon (castbars, combobar, meter, portals, raidready...)")
     print("  |cffffff00/nugs profile|r - open the hub on the profile tab")
     print("  |cffffff00/nugs cpu|r - memory and CPU used by each nugs addon")
     print("  |cffffff00/nugs minimap|r - show or hide this button")

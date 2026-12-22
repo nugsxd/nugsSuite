@@ -455,11 +455,11 @@ StaticPopupDialogs["NUGSSUITE_IMPORT"] = {
 }
 
 StaticPopupDialogs["NUGSSUITE_UNDO"] = {
-    text = "Put back the settings you had before your last import?\n\nYour interface will reload.",
+    text = "Put back the settings this character had before the last import or copy?\n\nYour interface will reload.",
     button1 = "Restore and reload",
     button2 = CANCEL,
     OnAccept = function()
-        local info, err = NSU.Profiles.Inspect(NSU.db.backup)
+        local info, err = NSU.Profiles.Inspect(NSU.db.backup, true)
         if not info then
             NSU.Print("the saved backup could not be read: " .. tostring(err))
             return
@@ -476,6 +476,22 @@ StaticPopupDialogs["NUGSSUITE_UNDO"] = {
         NSU.db.backup = false
         ReloadUI()
     end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+StaticPopupDialogs["NUGSSUITE_COPYFROM"] = {
+    text = "Copy %s's settings to this character?\n\n|cffff9f40This character's settings in every nugs addon are replaced.|r \"Undo last change\" on the Profiles tab puts them back.",
+    button1 = "Copy",
+    button2 = CANCEL,
+    OnAccept = function(_, data) if data then data() end end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+StaticPopupDialogs["NUGSSUITE_COPYALL"] = {
+    text = "Copy this character's settings to all your other characters?\n\n|cffff9f40Their settings in every nugs addon are replaced, and that cannot be undone.|r",
+    button1 = "Copy to all",
+    button2 = CANCEL,
+    OnAccept = function(_, data) if data then data() end end,
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 
@@ -742,7 +758,11 @@ local function BuildProfilesTab(parent)
     -- pushing the import half off the bottom of the window.
     local colW = math.floor((CONTENT_W - 24) / 2)
     local startY = y
-    for i, entry in ipairs(NSU.catalog) do
+    local released = {}
+    for _, entry in ipairs(NSU.catalog) do
+        if not entry.comingSoon then released[#released + 1] = entry end
+    end
+    for i, entry in ipairs(released) do
         local col = (i - 1) % 2
         local rowIndex = math.floor((i - 1) / 2)
         local folder = entry.folder
@@ -807,14 +827,14 @@ local function BuildProfilesTab(parent)
             return
         end
         if info.applicable == 0 then
-            importStatus:SetText("|cffff6060That profile is for addons you do not have installed.|r")
+            importStatus:SetText("|cffff6060That profile is for addons you do not have installed and switched on.|r")
             return
         end
         local names = {}
         for _, row in ipairs(info.rows) do
             names[#names + 1] = row.installed
                 and ("|cff8cd2ff" .. row.title .. "|r")
-                or  ("|cff777777" .. row.title .. " (skipped)|r")
+                or  ("|cff777777" .. row.title .. " (not running here, skipped)|r")
         end
         pendingImport = info
         applyButton:SetGrey(false)
@@ -828,7 +848,7 @@ local function BuildProfilesTab(parent)
     applyButton:SetPoint("LEFT", checkButton, "RIGHT", 8, 0)
     applyButton:SetGrey(true)
 
-    undoButton = Button(tab, "Undo last import", 128, 22, function()
+    undoButton = Button(tab, "Undo last change", 128, 22, function()
         if NSU.db.backup then StaticPopup_Show("NUGSSUITE_UNDO") end
     end)
     undoButton:SetPoint("LEFT", applyButton, "RIGHT", 8, 0)
@@ -864,6 +884,7 @@ local LOGO_SIZE = 156
 -- control here performs a one-time copy and then gets out of the way.
 --------------------------------------------------------------------------------
 local charRows = {}
+local CHAR_ROWS = 12       -- shown at once; the rest scroll
 
 local function RefreshCharactersTab()
     for _, row in ipairs(charRows) do row:Refresh() end
@@ -891,16 +912,28 @@ local function BuildCharactersTab(parent)
 
     -- One row per character, built once and refreshed, because the roster only grows
     -- when a character logs in - which cannot happen while this window is open.
+    --
+    -- In a list that scrolls: past a dozen characters it would otherwise push the
+    -- buttons underneath out of the window.
     local list = NSU.ProfileCharacters()
-    for _, char in ipairs(list) do
-        local row = CreateFrame("Frame", nil, tab)
-        row:SetPoint("TOPLEFT", 14, y)
+    local listH = math.min(#list, CHAR_ROWS) * 26
+    local scroll = ScrollArea(tab)
+    scroll:SetPoint("TOPLEFT", 14, y)
+    scroll:SetSize(CONTENT_W - 28, listH)
+    scroll.content:SetSize(CONTENT_W - 28, #list * 26)
+    tab.scroll = scroll
+
+    for i, char in ipairs(list) do
+        local row = CreateFrame("Frame", nil, scroll.content)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * 26)
         row:SetSize(CONTENT_W - 28, 24)
 
         local name = Label(row, "", "GameFontNormalSmall")
         name:SetPoint("LEFT", 0, 0)
 
         local copy = Button(row, "Copy to this character", 160, 20, function()
+          StaticPopup_Show("NUGSSUITE_COPYFROM", char.name or char.key, nil, function()
+            NSU.Profiles.TakeBackup()
             local copied, missing = NSU.CopyEverythingFrom(char.key)
             NSU.Print(("Copied %s's settings into %d addon%s.")
                 :format(char.name or char.key, copied, copied == 1 and "" or "s"))
@@ -912,8 +945,9 @@ local function BuildCharactersTab(parent)
                     :format(missing))
             end
             RefreshCharactersTab()
+          end)
         end)
-        copy:SetPoint("RIGHT", 0, 0)
+        copy:SetPoint("RIGHT", #list > CHAR_ROWS and -14 or 0, 0)
 
         row.Refresh = function()
             local label = char.name or char.key
@@ -932,8 +966,9 @@ local function BuildCharactersTab(parent)
         row:Refresh()
 
         charRows[#charRows + 1] = row
-        y = y - 26
     end
+    scroll:UpdateBar()
+    y = y - listH
 
     if #list <= 1 then
         local alone = Label(tab, "No other characters yet. Log in on one and it will "
@@ -963,11 +998,13 @@ local function BuildCharactersTab(parent)
     y = y - 40
 
     local toAll = Button(tab, "Copy to every character", 180, 22, function()
+      StaticPopup_Show("NUGSSUITE_COPYALL", nil, nil, function()
         local addons, characters = NSU.CopyEverythingToAll()
         NSU.Print(("Copied this character's settings across %d addon%s to %d other character%s.")
             :format(addons, addons == 1 and "" or "s",
                     characters, characters == 1 and "" or "s"))
         RefreshCharactersTab()
+      end)
     end)
     toAll:SetPoint("TOPLEFT", 14, y)
 
