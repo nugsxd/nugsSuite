@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- **A new look.** The hub has been redrawn from scratch, in the same style as every other
+  nugs addon's new settings window.
+- Each addon is a tile with its own on/off switch. Click the tile to open that addon's
+  settings.
+- After you switch an addon on or off, a "Reload to finish" button stays up until you
+  reload.
+- An imported string is checked as soon as you paste it, before you import anything.
+
 ## 0.6.0
 
 - **nugsMeter and nugsPortals are in the list,** with their versions, settings and
